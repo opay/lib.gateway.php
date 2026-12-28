@@ -10,7 +10,7 @@ class OpayGateway implements OpayGatewayCoreInterface, OpayGatewayWebServiceInte
     protected $signaturePassword;
     protected $merchantRsaPrivateKey;
     protected $opayCertificate;
-    private $libVersion = '1.3.0';
+    private $libVersion = '1.3.1';
 
     public function setMerchantRsaPrivateKey($merchantRsaPrivateKey)
     {
@@ -24,7 +24,7 @@ class OpayGateway implements OpayGatewayCoreInterface, OpayGatewayWebServiceInte
     
     public function setSignaturePassword($password)
     {
-        $this->signaturePassword = trim($password);    
+        $this->signaturePassword = trim($password === null ? '' : $password);    
     }
 
     /**
@@ -118,7 +118,7 @@ class OpayGateway implements OpayGatewayCoreInterface, OpayGatewayWebServiceInte
         }
 
         $signature = preg_replace("/[\r\n\t]*/", "", $signature);
-        openssl_free_key($pkeyid);
+        $this->freeOpensslKey($pkeyid);
 
         return $signature;
     }
@@ -390,7 +390,7 @@ class OpayGateway implements OpayGatewayCoreInterface, OpayGatewayWebServiceInte
 
         // Verify the signature
         $ok = openssl_verify($string, base64_decode($signature), $pubKeyId);
-        openssl_free_key($pubKeyId);
+        $this->freeOpensslKey($pubKeyId);
 
         if ($ok === 1) {
             return true;
@@ -511,7 +511,7 @@ class OpayGateway implements OpayGatewayCoreInterface, OpayGatewayWebServiceInte
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
                 curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
                 $data = curl_exec($ch);
-                curl_close($ch);
+                $this->closeCurlHandle($ch);
 
                 // Try next method if false is returned
                 if ($data !== false) {
@@ -604,12 +604,35 @@ class OpayGateway implements OpayGatewayCoreInterface, OpayGatewayWebServiceInte
      */
     private function stripWhiteSpaceFromPem($stringValue)
     {
+        // Passing null to string functions is deprecated since PHP 8.1
+        $stringValue = $stringValue === null ? '' : $stringValue;
+
         preg_match_all('/-----.*-----/', $stringValue, $matches);
         $stringValue = preg_replace('/-----.*-----/', '', $stringValue);
         $stringValue = trim($stringValue);
         $stringValue = preg_replace('/[^a-zA-Z0-9\+\/=\-\s\n]+/', '', $stringValue);
 
         return @$matches[0][0] . "\n" . str_replace(' ', '', $stringValue) . "\n" . @$matches[0][1];
+    }
+
+    /**
+     * Since PHP 8.0 keys are objects which are freed automatically and openssl_free_key() is deprecated
+     */
+    private function freeOpensslKey($key)
+    {
+        if (PHP_VERSION_ID < 80000) {
+            openssl_free_key($key);
+        }
+    }
+
+    /**
+     * Since PHP 8.0 curl_close() has no effect and since PHP 8.5 it is deprecated
+     */
+    private function closeCurlHandle($curlHandle)
+    {
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($curlHandle);
+        }
     }
 
     private function denormalizeMetadata(&$parameters)
