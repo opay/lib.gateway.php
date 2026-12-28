@@ -10,7 +10,7 @@ class OpayGateway implements OpayGatewayCoreInterface, OpayGatewayWebServiceInte
     protected $signaturePassword;
     protected $merchantRsaPrivateKey;
     protected $opayCertificate;
-    private $libVersion = '1.3.0';
+    private $libVersion = '1.3.1';
 
     public function setMerchantRsaPrivateKey($merchantRsaPrivateKey)
     {
